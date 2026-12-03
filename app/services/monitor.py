@@ -882,6 +882,7 @@ async def run_monitor_task(
         ]
         scanned_dirs = set()
         sync_metadata = task.get("sync_local_metadata", False)
+        consecutive_metadata_failures = 0
         fallback_guard_expected_path = ""
         fallback_guard_parent_path = ""
         active_dir_rel = ""
@@ -1113,12 +1114,30 @@ async def run_monitor_task(
                     try:
                         saved = await asyncio.to_thread(copy_metadata_file, cfg["cookie_115"], item, target)
                     except Exception as exc:
+                        consecutive_metadata_failures += 1
+                        cause = exc
+                        rate_limited = False
+                        while cause is not None:
+                            status = getattr(cause, "code", None) or getattr(
+                                getattr(cause, "response", None), "status_code", None
+                            )
+                            if status in (405, 429):
+                                rate_limited = True
+                                break
+                            cause = cause.__cause__
+                        if rate_limited or consecutive_metadata_failures >= 3:
+                            await write_monitor_log(
+                                f"元数据同步已暂停，本次 STRM 扫描继续: {target} ({type(exc).__name__})",
+                                "warn",
+                            )
+                            sync_metadata = False
+                            break
                         await write_monitor_log(
-                            f"元数据同步已暂停，本次 STRM 扫描继续: {target.name} ({type(exc).__name__})",
+                            f"跳过未同步元数据，下次扫描可补齐: {target} ({type(exc).__name__})",
                             "warn",
                         )
-                        sync_metadata = False
-                        break
+                        continue
+                    consecutive_metadata_failures = 0
                     if saved:
                         await write_monitor_log(f"同步元数据: {target}", "success")
 
