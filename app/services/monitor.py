@@ -1122,13 +1122,31 @@ async def run_monitor_task(
                         saved = await asyncio.to_thread(copy_metadata_file, cfg["cookie_115"], item, target)
                     except Exception as exc:
                         metadata_retry_branches.add(dir_rel.split("/", 1)[0])
-                        if is_115_scan_rate_limit(exc):
+                        limited = is_115_scan_rate_limit(exc)
+                        reason = {
+                            "ConnectTimeout": "连接超时",
+                            "ReadTimeout": "读取超时",
+                            "ConnectionError": "连接错误",
+                        }.get(type(exc).__name__, type(exc).__name__)
+                        if limited:
+                            reason = "115 限制读取，本轮暂停"
+                        record_monitor_run_event(
+                            run_id, category="problem", operation="metadata_download",
+                            status="failed", title=str(target),
+                            detail={"path": str(target), "reason": f"{reason}，已登记补扫"},
+                        )
+                        if limited:
                             raise RuntimeError(f"115 限制元数据读取，本轮扫描已停止: {remote_dir}") from exc
                         consecutive_metadata_failures += 1
                         await write_monitor_log(
-                            f"元数据未同步，已登记补扫: {target} ({type(exc).__name__})", "warn",
+                            f"元数据未同步，已登记补扫: {target} ({reason})", "warn",
                         )
                         if consecutive_metadata_failures >= 3:
+                            record_monitor_run_event(
+                                run_id, category="process", operation="metadata_cooldown",
+                                status="waiting", title="元数据连续下载失败",
+                                detail={"reason": "等待 30 秒后继续扫描"},
+                            )
                             await write_monitor_log("元数据连续下载失败，等待 30 秒后继续扫描", "warn")
                             await sleep_interruptible(30)
                             consecutive_metadata_failures = 0

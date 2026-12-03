@@ -35,6 +35,7 @@
         waiting: '等待后续同步', finished: '本次运行结束',
         downstream_finished: '后续同步结束', retry: '重新运行', resettled: '重新结算',
         identified: '识别完成', read_dir: '读取目录', write: '新增播放文件',
+        metadata_download: '元数据下载失败', metadata_cooldown: '元数据下载等待',
         delete: '删除播放文件', sync: '同步播放文件', generate: '新增播放文件',
         rename: '网盘重命名', move: '网盘移动', merge: '网盘合并',
         create: '网盘新增', remote_change: '网盘变更',
