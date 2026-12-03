@@ -864,6 +864,8 @@ async def run_monitor_task(
                     await write_monitor_log(f"{refresh_source_label} 预刷新父目录: {parent_remote_path}", "info")
                     await list_remote_dir(cfg, parent_remote_path, True, task)
                 except Exception as exc:
+                    if is_115_scan_rate_limit(exc):
+                        raise RuntimeError("115 限制目录读取，本轮扫描已停止。") from exc
                     await write_monitor_log(
                         f"{refresh_source_label} 预刷新父目录失败: {parent_remote_path} ({exc})",
                         "warn",
@@ -929,6 +931,8 @@ async def run_monitor_task(
                 stats["failed_dirs"] += 1
                 failed_dir_rels.add(dir_rel)
                 _mark_monitor_dir_dirty(cursor, task_name, dir_rel)
+                if is_115_scan_rate_limit(exc):
+                    raise RuntimeError(f"115 限制目录读取，本轮扫描已停止: {remote_dir}") from exc
                 await write_monitor_log(f"读取目录失败: {remote_dir} ({exc})", "error")
                 record_monitor_run_event(
                     run_id,
@@ -1115,17 +1119,7 @@ async def run_monitor_task(
                         saved = await asyncio.to_thread(copy_metadata_file, cfg["cookie_115"], item, target)
                     except Exception as exc:
                         consecutive_metadata_failures += 1
-                        cause = exc
-                        rate_limited = False
-                        while cause is not None:
-                            status = getattr(cause, "code", None) or getattr(
-                                getattr(cause, "response", None), "status_code", None
-                            )
-                            if status in (405, 429):
-                                rate_limited = True
-                                break
-                            cause = cause.__cause__
-                        if rate_limited or consecutive_metadata_failures >= 3:
+                        if is_115_scan_rate_limit(exc) or consecutive_metadata_failures >= 3:
                             await write_monitor_log(
                                 f"元数据同步已暂停，本次 STRM 扫描继续: {target} ({type(exc).__name__})",
                                 "warn",

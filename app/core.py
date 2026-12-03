@@ -8091,6 +8091,17 @@ def build_strm_play_url(cfg: Dict[str, Any], remote_path: str, pick_code: str = 
     return f"/strm/proxy?{query}"
 
 
+def is_115_scan_rate_limit(exc: BaseException) -> bool:
+    while exc is not None:
+        status = getattr(exc, "code", None) or getattr(
+            getattr(exc, "response", None), "status_code", None
+        )
+        if status in (405, 429):
+            return True
+        exc = exc.__cause__
+    return False
+
+
 async def list_remote_dir(
     cfg: Dict[str, Any],
     remote_path: str,
@@ -8140,6 +8151,8 @@ async def list_remote_dir(
                 )
             return modified, items
         except Exception as exc:
+            if is_115_scan_rate_limit(exc):
+                raise
             last_error = exc
             if attempt >= retries:
                 break
