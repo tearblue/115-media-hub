@@ -288,6 +288,7 @@ def _release_monitor_job() -> bool:
         if should_dispatch:
             _monitor_dispatch_pending = True
         monitor_status["queued"] = [item["task_name"] for item in monitor_queue]
+    monitor_status.pop("scan_progress", None)
     monitor_control["cancel"] = False
     return should_dispatch
 
@@ -913,6 +914,7 @@ async def run_monitor_task(
             dir_rel = _dir_rel_from_local(task_root, local_dir_rel)
             active_dir_rel = dir_rel
             active_dir_active = True
+            monitor_status["scan_progress"] = {"run_id": run_id, "path": remote_dir}
             update_monitor_summary("扫描目录", remote_dir)
             await write_monitor_log(f"读取目录: {remote_dir}", "info")
 

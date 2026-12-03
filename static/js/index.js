@@ -5906,7 +5906,7 @@
             if (!body) return;
             document.getElementById('monitor-run-modal-eyebrow').innerText = monitorRunSources(run);
             document.getElementById('monitor-run-modal-title').innerText = `${run.task_name || '文件夹监控'} · ${run.subject || '全部目录'}`;
-            document.getElementById('monitor-run-modal-meta').innerText = `${run.started_at ? '开始' : '入队'} ${monitorRunTime(run.started_at || run.queued_at)}${run.finished_at ? ` · 结束 ${monitorRunTime(run.finished_at)}` : ''}`;
+            document.getElementById('monitor-run-modal-meta').innerText = `${run.started_at ? '开始' : '入队'} ${monitorRunTime(run.started_at || run.queued_at)}${run.finished_at ? ` · 结束 ${monitorRunTime(run.finished_at)}` : ''}${detail?.live_scan_path ? ` · 正在读取 ${detail.live_scan_path}` : ''}`;
             // 当前页签可能对这条运行不适用（例如切换运行后），统一回到概览。
             activeMonitorRunCategory = window.MonitorRunView.resolveTab(detail, activeMonitorRunCategory);
             const tabs = document.getElementById('monitor-run-tabs');
@@ -5963,6 +5963,7 @@
                     monitorRunDetailData = {
                         ...monitorRunDetailData,
                         run: data.run,
+                        live_scan_path: data.live_scan_path,
                         counts: data.counts,
                         total: data.total,
                         stale: Number(data.total || 0) > previousTotal,
@@ -5972,7 +5973,7 @@
                 }
                 renderMonitorRunDetail(monitorRunDetailData);
                 if (quiet || append) body.scrollTop = scroll;
-                if (['queued', 'running', 'waiting'].includes(data.run?.status) && !data.has_more) {
+                if (['queued', 'running', 'waiting'].includes(data.run?.status)) {
                     // 静默刷新只更新概览数字与页签计数，不打断当前页签与已加载分页。
                     monitorRunDetailTimer = setTimeout(() => loadMonitorRunDetail({ quiet: true }), 5000);
                 }

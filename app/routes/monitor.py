@@ -372,6 +372,9 @@ async def get_monitor_run_detail(run_id: str, request: Request) -> Dict[str, Any
         return _error_response(exc)
     if not detail:
         return JSONResponse(status_code=404, content={"ok": False, "msg": "运行记录不存在"})
+    progress = monitor_status.get("scan_progress") or {}
+    if progress.get("run_id") == run_id and detail["run"].get("status") == "running":
+        detail["live_scan_path"] = progress["path"]
     return {"ok": True, **detail}
 
 
