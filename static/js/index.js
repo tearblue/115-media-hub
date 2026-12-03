@@ -5950,7 +5950,7 @@
             body.setAttribute('aria-busy', 'true');
             try {
                 const query = new URLSearchParams({
-                    category: activeMonitorRunCategory || 'overview',
+                    category: activeMonitorRunCategory || 'overview', order: 'newest',
                     offset: String(append ? monitorRunDetailData?.next_offset || 0 : 0), limit: '50',
                 });
                 const data = await window.MediaHubApi.getJson(`/monitor/runs/${encodeURIComponent(runId)}?${query.toString()}`);

@@ -367,6 +367,7 @@ async def get_monitor_run_detail(run_id: str, request: Request) -> Dict[str, Any
             category=str(request.query_params.get("category", "") or ""),
             offset=_query_int(request, "offset", 0, minimum=0),
             limit=_query_int(request, "limit", 50, minimum=1, maximum=100),
+            newest=request.query_params.get("order") == "newest",
         )
     except Exception as exc:
         return _error_response(exc)

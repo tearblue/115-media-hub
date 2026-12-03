@@ -1364,7 +1364,7 @@ def _inbox_dispatch_items(conn: Any, run_id: str) -> List[Dict[str, Any]]:
     return items
 
 
-def get_run_detail(run_id: str, *, category: str = "", offset: int = 0, limit: int = 50) -> Dict[str, Any]:
+def get_run_detail(run_id: str, *, category: str = "", offset: int = 0, limit: int = 50, newest: bool = False) -> Dict[str, Any]:
     run_id, limit = _text(run_id), max(1, min(100, int(limit or 50)))
     offset, category = max(0, int(offset or 0)), _text(category)
     with db_connection() as conn:
@@ -1386,7 +1386,7 @@ def get_run_detail(run_id: str, *, category: str = "", offset: int = 0, limit: i
             condition = "category IN ('process', 'remote', 'strm')"
         else:
             condition = _PROBLEM_SQL if category == "problem" else ("category = :category" if category else "1 = 1")
-        order = "DESC" if category == "overview" else "ASC"
+        order = "DESC" if newest or category == "overview" else "ASC"
         total = int(conn.execute(_RUN_EVENTS_SQL + f" SELECT COUNT(*) FROM events WHERE {condition}", parameters).fetchone()[0] or 0)
         rows = conn.execute(
             _RUN_EVENTS_SQL + f""" SELECT * FROM events WHERE {condition}
