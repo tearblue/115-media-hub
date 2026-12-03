@@ -886,6 +886,7 @@ async def run_monitor_task(
         scanned_dirs = set()
         sync_metadata = task.get("sync_local_metadata", False)
         consecutive_metadata_failures = 0
+        metadata_retry_branches: Set[str] = set()
         fallback_guard_expected_path = ""
         fallback_guard_parent_path = ""
         active_dir_rel = ""
@@ -1120,18 +1121,17 @@ async def run_monitor_task(
                     try:
                         saved = await asyncio.to_thread(copy_metadata_file, cfg["cookie_115"], item, target)
                     except Exception as exc:
+                        metadata_retry_branches.add(dir_rel.split("/", 1)[0])
+                        if is_115_scan_rate_limit(exc):
+                            raise RuntimeError(f"115 限制元数据读取，本轮扫描已停止: {remote_dir}") from exc
                         consecutive_metadata_failures += 1
-                        if is_115_scan_rate_limit(exc) or consecutive_metadata_failures >= 3:
-                            await write_monitor_log(
-                                f"元数据同步已暂停，本次 STRM 扫描继续: {target} ({type(exc).__name__})",
-                                "warn",
-                            )
-                            sync_metadata = False
-                            break
                         await write_monitor_log(
-                            f"跳过未同步元数据，下次扫描可补齐: {target} ({type(exc).__name__})",
-                            "warn",
+                            f"元数据未同步，已登记补扫: {target} ({type(exc).__name__})", "warn",
                         )
+                        if consecutive_metadata_failures >= 3:
+                            await write_monitor_log("元数据连续下载失败，等待 30 秒后继续扫描", "warn")
+                            await sleep_interruptible(30)
+                            consecutive_metadata_failures = 0
                         continue
                     consecutive_metadata_failures = 0
                     if saved:
@@ -1289,6 +1289,8 @@ async def run_monitor_task(
                         remote_modified,
                         entry_modified=entry_modified,
                     )
+                for retry_branch in metadata_retry_branches:
+                    _mark_monitor_dir_dirty(cursor, task_name, retry_branch)
                 conn.commit()
             except Exception:
                 conn.rollback()
