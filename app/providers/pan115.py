@@ -21,6 +21,7 @@ from .pan115_downurl import (
     resolve_115_download_url_by_downurl,
 )
 from .registry import register
+from ..http_utils import requests_115_proxy_options
 from ..share_selection import normalize_share_selection_meta
 from ..core import *  # noqa: F401,F403
 from ..core import (
@@ -123,6 +124,7 @@ def _request_115_webapi_json(url: str, headers: Dict[str, str], timeout: int = 3
         normalize_http_url(url),
         headers=headers,
         timeout=max(3, int(timeout or 30)),
+        **requests_115_proxy_options(url),
     )
     response.raise_for_status()
     try:
@@ -164,6 +166,7 @@ def _request_115_webapi_json_with_cookies(
         normalize_http_url(url),
         headers=headers,
         timeout=max(3, int(timeout or 30)),
+        **requests_115_proxy_options(url),
     )
     response.raise_for_status()
     set_cookies = _response_set_cookie_pairs(response)
@@ -3305,8 +3308,9 @@ def _upload_115_initupload(
     }
     packed = make_upload_payload(request_payload)
     session = _get_115_webapi_session()
+    url = f"{_get_115_upload_base_url(cookie)}/4.0/initupload.php"
     response = session.post(
-        f"{_get_115_upload_base_url(cookie)}/4.0/initupload.php",
+        url,
         params=packed["params"],
         data=packed["data"],
         headers={
@@ -3320,6 +3324,7 @@ def _upload_115_initupload(
             "Referer": "https://115.com/",
         },
         timeout=60,
+        **requests_115_proxy_options(url),
     )
     if response.status_code in (405, 429):
         raise _UploadRateLimited(f"115 上传接口限流（HTTP {response.status_code}）")
@@ -3333,8 +3338,9 @@ def _upload_115_initupload(
 
 def _upload_115_get_token(cookie: str) -> Dict[str, Any]:
     """获取 OSS STS 临时凭证（gettoken.php）。"""
+    url = f"{_get_115_upload_base_url(cookie)}/3.0/gettoken.php"
     response = _get_115_webapi_session().get(
-        f"{_get_115_upload_base_url(cookie)}/3.0/gettoken.php",
+        url,
         headers={
             "Cookie": cookie,
             "User-Agent": (
@@ -3345,6 +3351,7 @@ def _upload_115_get_token(cookie: str) -> Dict[str, Any]:
             "Referer": "https://115.com/",
         },
         timeout=30,
+        **requests_115_proxy_options(url),
     )
     if response.status_code in (405, 429):
         raise _UploadRateLimited(f"115 token 接口限流（HTTP {response.status_code}）")
@@ -3398,7 +3405,7 @@ def _oss_request(
     headers: Optional[Dict[str, str]] = None,
     timeout: int = 120,
 ) -> requests.Response:
-    """签名后直连阿里云 OSS。"""
+    """签名后请求阿里云 OSS。"""
     signed = _oss_sign(token, method, url, headers or {})
     return _get_115_webapi_session().request(
         method,
@@ -3406,6 +3413,7 @@ def _oss_request(
         data=data,
         headers=signed,
         timeout=timeout,
+        **requests_115_proxy_options(url, oss=True),
     )
 
 

@@ -35,6 +35,7 @@ import urllib.request
 from http.cookies import SimpleCookie
 from typing import Any, Dict, List, Optional, Tuple
 
+from ..http_utils import open_http_request
 from ..db import safe_json_loads
 from .common import parse_int
 
@@ -563,7 +564,7 @@ def resolve_115_downurl_payload(
         data=body,
     )
     try:
-        with urllib.request.urlopen(request, timeout=45) as resp:
+        with open_http_request(request, timeout=45) as resp:
             charset = resp.headers.get_content_charset() or "utf-8"
             body_text = resp.read().decode(charset, errors="ignore")
             result = safe_json_loads(body_text, {})

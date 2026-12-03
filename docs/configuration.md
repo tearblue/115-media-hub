@@ -43,3 +43,10 @@
 - `CORS_ALLOW_ORIGINS` / `CORS_ALLOW_CREDENTIALS`：调用 Webhook 的跨域收窄，见 [webhook.md](webhook.md)
 
 CLI 专属环境变量（见 [cli.md](cli.md)）：`MH_USERNAME` / `MH_PASSWORD` / `MH_API_BASE` / `MH_COOKIE_FILE` / `MH_CONTAINER`。
+
+### 115 专用出口代理
+
+在容器环境中设置 `MH_115_PROXY`（例如 `http://172.18.0.1:18085`）。
+115 Media Hub 发往 `115.com` 和 `115cdn.com` 及其子域的 HTTPS 请求会使用该代理，包括上传流程中发往阿里云 OSS 的请求。代理需允许这些目标的 TCP 443。未设置时沿用原有请求方式。旧的 `MH_115_METADATA_PROXY` 仍可用于元数据下载，在没有匹配到专用代理时生效。
+
+STRM 的服务器转发模式会通过该代理请求 115 视频。重定向模式下，收到 115 直链的播放端会自行连接 115。

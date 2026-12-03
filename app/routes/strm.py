@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response, StreamingResponse
 
 from ..core import *  # noqa: F401,F403
+from ..http_utils import open_http_request
 from ..providers.pan115_downurl import (
     collect_115_download_urls,
     extract_115_download_error_detail,
@@ -540,7 +541,7 @@ def _resolve_115_download_payload(cookie: str, pick_code: str, user_agent: str =
         }
         url = "https://webapi.115.com/files/download?pickcode=" + urllib.parse.quote(pick_code)
         request = urllib.request.Request(url, headers=headers, method="GET")
-        with urllib.request.urlopen(request, timeout=45) as resp:
+        with open_http_request(request, timeout=45) as resp:
             charset = resp.headers.get_content_charset() or "utf-8"
             body = resp.read().decode(charset, errors="ignore")
             result = safe_json_loads(body, {})
@@ -684,7 +685,7 @@ def _open_proxy_upstream(
 ) -> Dict[str, Any]:
     request = urllib.request.Request(str(target_url or "").strip(), headers=dict(headers or {}), method=method)
     try:
-        response = urllib.request.urlopen(request, timeout=max(10, int(timeout or 120)))
+        response = open_http_request(request, timeout=max(10, int(timeout or 120)))
         return {"ok": True, "response": response}
     except urllib.error.HTTPError as exc:
         try:

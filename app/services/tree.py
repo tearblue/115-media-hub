@@ -4,6 +4,7 @@ from http.cookies import SimpleCookie
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 from ..core import *  # noqa: F401,F403
+from ..http_utils import open_http_request
 from ..db import now_text, retry_sqlite_locked
 from ..memory import release_process_memory
 from .scraper import _is_scraper_promotional_only
@@ -111,7 +112,7 @@ def _resolve_115_download_payload(cookie: str, pick_code: str) -> Tuple[List[str
     }
     url = "https://webapi.115.com/files/download?pickcode=" + urllib.parse.quote(pick_code)
     request = urllib.request.Request(url, headers=request_headers, method="GET")
-    with urllib.request.urlopen(request, timeout=45) as resp:
+    with open_http_request(request, timeout=45) as resp:
         charset = resp.headers.get_content_charset() or "utf-8"
         body = resp.read().decode(charset, errors="ignore")
         result = safe_json_loads(body, {})
@@ -177,7 +178,7 @@ def _download_tree_file_bytes(download_urls: List[str], cookie: str, download_co
         if not target_url.lower().startswith(("http://", "https://")):
             raise RuntimeError("目录树下载链接不合法")
         request = urllib.request.Request(target_url, headers=dict(headers or {}), method="GET")
-        with urllib.request.urlopen(request, timeout=60) as resp:
+        with open_http_request(request, timeout=60) as resp:
             return resp.read()
 
     merged_cookie = "; ".join([part for part in [str(cookie or "").strip(), str(download_cookie or "").strip()] if part])

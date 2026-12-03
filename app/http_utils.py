@@ -2,6 +2,7 @@ import gzip
 import http.client
 import json
 import logging
+import os
 import socket
 import ssl
 import urllib.parse
@@ -34,6 +35,34 @@ def normalize_http_url(url: str) -> str:
     query = urllib.parse.quote(parts.query, safe=_ASCII_PRINTABLE_SAFE)
     fragment = urllib.parse.quote(parts.fragment, safe=_ASCII_PRINTABLE_SAFE)
     return urllib.parse.urlunsplit((parts.scheme, parts.netloc, path, query, fragment))
+
+
+def proxy_for_115_url(url: str, *, oss: bool = False) -> str:
+    """Select the dedicated proxy for 115 HTTPS endpoints and its OSS uploads."""
+    proxy = os.environ.get("MH_115_PROXY", "").strip()
+    if not proxy:
+        return ""
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme != "https" or parts.port not in (443, None):
+        return ""
+    host = (parts.hostname or "").rstrip(".")
+    if host in ("115.com", "115cdn.com") or host.endswith((".115.com", ".115cdn.com")):
+        return proxy
+    if oss and host.endswith(".aliyuncs.com"):
+        return proxy
+    return ""
+
+
+def requests_115_proxy_options(url: str, *, oss: bool = False) -> dict:
+    proxy = proxy_for_115_url(url, oss=oss)
+    return {"proxies": {"https": proxy}} if proxy else {}
+
+
+def open_http_request(request, *, timeout):
+    proxy = proxy_for_115_url(request.full_url)
+    if proxy:
+        return build_http_opener(proxy).open(request, timeout=timeout)
+    return urllib.request.urlopen(request, timeout=timeout)
 
 
 def build_http_opener(proxy_url: str = ""):
@@ -157,7 +186,7 @@ def http_request_json(
     if token:
         headers["Authorization"] = token
     req = urllib.request.Request(normalized_url, data=data, headers=headers, method=method)
-    with build_http_opener(proxy_url).open(req, timeout=timeout) as resp:
+    with build_http_opener(proxy_for_115_url(normalized_url) or proxy_url).open(req, timeout=timeout) as resp:
         body = decode_response_body(resp)
     stripped = (body or "").strip()
     if not stripped:
@@ -186,7 +215,7 @@ def http_request_form_json(
         headers.update(extra_headers)
     encoded = urllib.parse.urlencode({k: "" if v is None else str(v) for k, v in form_data.items()}).encode("utf-8")
     req = urllib.request.Request(normalized_url, data=encoded, headers=headers, method="POST")
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
+    with open_http_request(req, timeout=timeout) as resp:
         body = decode_response_body(resp)
     stripped = (body or "").strip()
     if not stripped:
@@ -203,7 +232,7 @@ def http_request_text(
     normalized_url = normalize_http_url(url)
     headers = dict(extra_headers or {})
     req = urllib.request.Request(normalized_url, headers=headers, method="GET")
-    with build_http_opener(proxy_url).open(req, timeout=timeout) as resp:
+    with build_http_opener(proxy_for_115_url(normalized_url) or proxy_url).open(req, timeout=timeout) as resp:
         return decode_response_body(resp)
 
 
@@ -217,7 +246,7 @@ def http_request_bytes(
     normalized_url = normalize_http_url(url)
     headers = dict(extra_headers or {})
     req = urllib.request.Request(normalized_url, headers=headers, method="GET")
-    with build_http_opener(proxy_url).open(req, timeout=timeout) as resp:
+    with build_http_opener(proxy_for_115_url(normalized_url) or proxy_url).open(req, timeout=timeout) as resp:
         return resp.read()
 
 
@@ -230,7 +259,7 @@ def http_request_text_with_final_url(
     normalized_url = normalize_http_url(url)
     headers = dict(extra_headers or {})
     req = urllib.request.Request(normalized_url, headers=headers, method="GET")
-    with build_http_opener(proxy_url).open(req, timeout=timeout) as resp:
+    with build_http_opener(proxy_for_115_url(normalized_url) or proxy_url).open(req, timeout=timeout) as resp:
         body = decode_response_body(resp)
         return body, str(resp.geturl() or normalized_url)
 
@@ -244,7 +273,7 @@ def http_request_binary(
     normalized_url = normalize_http_url(url)
     headers = dict(extra_headers or {})
     req = urllib.request.Request(normalized_url, headers=headers, method="GET")
-    with build_http_opener(proxy_url).open(req, timeout=timeout) as resp:
+    with build_http_opener(proxy_for_115_url(normalized_url) or proxy_url).open(req, timeout=timeout) as resp:
         content_type = resp.headers.get_content_type() or "application/octet-stream"
         return resp.read(), content_type
 
@@ -258,5 +287,5 @@ def http_resolve_url(
     normalized_url = normalize_http_url(url)
     headers = dict(extra_headers or {})
     req = urllib.request.Request(normalized_url, headers=headers, method="GET")
-    with build_http_opener(proxy_url).open(req, timeout=timeout) as resp:
+    with build_http_opener(proxy_for_115_url(normalized_url) or proxy_url).open(req, timeout=timeout) as resp:
         return str(resp.geturl() or normalized_url)

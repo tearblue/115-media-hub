@@ -8,6 +8,7 @@ from xml.etree import ElementTree
 
 import requests
 
+from ..http_utils import proxy_for_115_url
 from ..providers.pan115 import resolve_115_download_info
 
 MAX_METADATA_BYTES = 16 * 1024 * 1024
@@ -76,7 +77,7 @@ def copy_metadata_file(cookie, item, target):
     if urlsplit(url).scheme != "https" or not urlsplit(url).hostname:
         raise ValueError("元数据下载地址无效")
     target.parent.mkdir(parents=True, exist_ok=True)
-    proxy = os.environ.get("MH_115_METADATA_PROXY", "").strip()
+    proxy = proxy_for_115_url(url) or os.environ.get("MH_115_METADATA_PROXY", "").strip()
     temp_path = None
     try:
         with requests.get(

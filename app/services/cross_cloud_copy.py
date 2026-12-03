@@ -62,6 +62,7 @@ from typing import Any, Callable, Dict, Optional, Tuple
 import requests
 
 from ..core import normalize_http_url
+from ..http_utils import requests_115_proxy_options
 from ..providers.base import CloudProvider, UploadError
 from . import media_hash_cache
 from .local_storage import ensure_free_space, resolve_cross_copy_temp_dir
@@ -685,6 +686,7 @@ def _fetch_segment_to_fd(
                 stream=True,
                 headers=segment_headers,
                 timeout=(DOWNLOAD_CONNECT_TIMEOUT, DOWNLOAD_READ_TIMEOUT),
+                **requests_115_proxy_options(url),
             )
             range_ignored = int(getattr(response, "status_code", 0) or 0) == 200
             if range_ignored and start > 0:
@@ -988,6 +990,7 @@ def _download_to_sink(
                         stream=True,
                         headers=segment_headers,
                         timeout=(DOWNLOAD_CONNECT_TIMEOUT, DOWNLOAD_READ_TIMEOUT),
+                        **requests_115_proxy_options(url),
                     )
                     try:
                         range_ignored = int(getattr(response, "status_code", 0) or 0) == 200
@@ -1031,6 +1034,7 @@ def _download_to_sink(
                     stream=True,
                     headers=headers,
                     timeout=(DOWNLOAD_CONNECT_TIMEOUT, DOWNLOAD_READ_TIMEOUT),
+                    **requests_115_proxy_options(url),
                 )
                 try:
                     response.raise_for_status()
