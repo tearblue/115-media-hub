@@ -5950,7 +5950,7 @@
             body.setAttribute('aria-busy', 'true');
             try {
                 const query = new URLSearchParams({
-                    category: activeMonitorRunCategory,
+                    category: activeMonitorRunCategory || 'overview',
                     offset: String(append ? monitorRunDetailData?.next_offset || 0 : 0), limit: '50',
                 });
                 const data = await window.MediaHubApi.getJson(`/monitor/runs/${encodeURIComponent(runId)}?${query.toString()}`);
@@ -5968,6 +5968,7 @@
                         live_scan_path: data.live_scan_path,
                         counts: data.counts,
                         total: data.total,
+                        has_more: Number(monitorRunDetailData.next_offset || 0) < Number(data.total || 0),
                         stale: Number(data.total || 0) > previousTotal,
                     };
                 } else {

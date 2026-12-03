@@ -617,18 +617,14 @@
         });
     }
 
-    function processTimelineHtml(run, events) {
+    function processTimelineHtml(detail, events) {
         const list = (Array.isArray(events) ? events : []).filter(event => (
             ['process', 'strm', 'remote'].includes(String(event?.category || ''))
         ));
         if (!list.length) return '';
-        const limit = 40;
-        const shown = list.slice(0, limit);
-        const more = list.length > limit
-            ? `<div class="monitor-run-shown">已显示 ${shown.length} / 共 ${list.length} 条过程记录</div>`
-            : '';
-        return `<div class="monitor-run-subsection">过程</div>
-            <div class="monitor-run-timeline">${shown.map(processTimelineRow).join('')}</div>${more}`;
+        return `<div class="monitor-run-subsection">过程（最新在前）</div>
+            <div class="monitor-run-timeline">${list.map(processTimelineRow).join('')}</div>
+            ${loadMoreLine(detail, list.length, count(detail?.total ?? list.length))}`;
     }
 
     function overviewHtml(run, detail, events) {
@@ -657,7 +653,7 @@
                 ${meta ? `<div class="monitor-run-simple-meta">${meta}</div>` : ''}
                 ${upstreamRow(detail?.upstream_change)}
                 ${legacyChildren(run, detail)}
-                ${processTimelineHtml(run, events)}
+                ${processTimelineHtml(detail, events)}
                 ${retry || cancel ? `<div class="monitor-run-detail-actions">${retry ? '<button type="button" class="monitor-run-detail-action" onclick="retryMonitorRun()">按原范围重新运行</button>' : ''}${cancel ? '<button type="button" class="monitor-run-detail-action is-cancel" onclick="cancelMonitorRun()">取消排队</button>' : ''}</div>` : ''}
             </section>`;
     }

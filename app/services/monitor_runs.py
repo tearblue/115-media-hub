@@ -1382,11 +1382,15 @@ def get_run_detail(run_id: str, *, category: str = "", offset: int = 0, limit: i
         counts["problem"] = int(conn.execute(
             _RUN_EVENTS_SQL + f" SELECT COUNT(*) FROM events WHERE {_PROBLEM_SQL}", parameters,
         ).fetchone()[0] or 0)
-        condition = _PROBLEM_SQL if category == "problem" else ("category = :category" if category else "1 = 1")
+        if category == "overview":
+            condition = "category IN ('process', 'remote', 'strm')"
+        else:
+            condition = _PROBLEM_SQL if category == "problem" else ("category = :category" if category else "1 = 1")
+        order = "DESC" if category == "overview" else "ASC"
         total = int(conn.execute(_RUN_EVENTS_SQL + f" SELECT COUNT(*) FROM events WHERE {condition}", parameters).fetchone()[0] or 0)
         rows = conn.execute(
             _RUN_EVENTS_SQL + f""" SELECT * FROM events WHERE {condition}
-                ORDER BY replace(created_at, 'T', ' '), origin, sequence
+                ORDER BY replace(created_at, 'T', ' ') {order}, origin {order}, sequence {order}
                 LIMIT :limit OFFSET :offset""", parameters,
         ).fetchall()
         events = []
