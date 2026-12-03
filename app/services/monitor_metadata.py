@@ -76,10 +76,12 @@ def copy_metadata_file(cookie, item, target):
     if urlsplit(url).scheme != "https" or not urlsplit(url).hostname:
         raise ValueError("元数据下载地址无效")
     target.parent.mkdir(parents=True, exist_ok=True)
+    proxy = os.environ.get("MH_115_METADATA_PROXY", "").strip()
     temp_path = None
     try:
         with requests.get(
             url, headers=info.get("headers") or {}, timeout=(8, 15),
+            proxies={"https": proxy} if proxy else None,
             stream=True, allow_redirects=False,
         ) as response:
             response.raise_for_status()
