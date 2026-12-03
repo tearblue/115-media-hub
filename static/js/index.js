@@ -5914,11 +5914,12 @@
             body.innerHTML = window.MonitorRunView.detailHtml(detail, activeMonitorRunCategory);
         }
 
-        // 四个页签互斥：切换只重渲染当前页签，不重新请求（事件快照一次取全）。
         function setMonitorRunTab(category) {
-            activeMonitorRunCategory = String(category || '');
-            if (!monitorRunDetailData) return;
-            renderMonitorRunDetail(monitorRunDetailData);
+            const next = window.MonitorRunView.resolveTab(monitorRunDetailData, category);
+            if (!activeMonitorRunId || next === activeMonitorRunCategory) return;
+            activeMonitorRunCategory = next;
+            monitorRunDetailData = null;
+            void loadMonitorRunDetail();
         }
 
         window.setMonitorRunTab = setMonitorRunTab;
@@ -5949,6 +5950,7 @@
             body.setAttribute('aria-busy', 'true');
             try {
                 const query = new URLSearchParams({
+                    category: activeMonitorRunCategory,
                     offset: String(append ? monitorRunDetailData?.next_offset || 0 : 0), limit: '50',
                 });
                 const data = await window.MediaHubApi.getJson(`/monitor/runs/${encodeURIComponent(runId)}?${query.toString()}`);
