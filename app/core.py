@@ -1268,6 +1268,9 @@ def normalize_task(task: Dict[str, Any]) -> Dict[str, Any]:
         "scan_path": normalize_remote_path(task.get("scan_path", "")),
         "target_path": normalize_relative_path(task.get("target_path", "")),
         "skip_by_dir_mtime": normalize_bool(task.get("skip_by_dir_mtime", False), default=False),
+        "sync_local_metadata": task_type != MONITOR_TASK_TYPE_INBOX and normalize_bool(
+            task.get("sync_local_metadata", False), default=False
+        ),
         "strm_write_mode": strm_write_mode,
         "sync_clean": sync_clean,
         "incremental": not sync_clean,

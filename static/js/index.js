@@ -4591,6 +4591,7 @@
                 scan_path: rawScanPath ? normalizeRemotePathInput(rawScanPath) : '',
                 target_path: document.getElementById('monitor_target_path').value.trim(),
                 skip_by_dir_mtime: document.getElementById('monitor_skip_by_dir_mtime').checked,
+                sync_local_metadata: document.getElementById('monitor_sync_local_metadata').checked,
                 strm_write_mode: document.getElementById('monitor_strm_write_mode')?.value || 'incremental',
                 sync_clean: document.getElementById('monitor_sync_clean').checked,
                 quick_import_target: '',
@@ -5248,6 +5249,7 @@
             monitorFolderLoading = false;
             document.getElementById('monitor_target_path').value = '';
             document.getElementById('monitor_skip_by_dir_mtime').checked = false;
+            document.getElementById('monitor_sync_local_metadata').checked = false;
             document.getElementById('monitor_strm_write_mode').value = 'incremental';
             document.getElementById('monitor_sync_clean').checked = true;
             resetMonitorInboxOrganizeOptions();
@@ -5418,6 +5420,7 @@
             monitorFolderLoading = false;
             document.getElementById('monitor_target_path').value = task.target_path || '';
             document.getElementById('monitor_skip_by_dir_mtime').checked = !!task.skip_by_dir_mtime;
+            document.getElementById('monitor_sync_local_metadata').checked = !!task.sync_local_metadata;
             document.getElementById('monitor_strm_write_mode').value = task.strm_write_mode === 'full' ? 'full' : 'incremental';
             document.getElementById('monitor_sync_clean').checked = Object.prototype.hasOwnProperty.call(task, 'sync_clean')
                 ? !!task.sync_clean

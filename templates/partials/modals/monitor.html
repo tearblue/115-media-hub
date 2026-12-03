@@ -73,6 +73,10 @@
                         <button type="button" class="info-dot" onclick="showHelp('开启后，每次读取监控目录第一层，只深入扫描新增、发生变化或待补扫的第一层文件夹。更深层变化若没有同步更新第一层文件夹时间，可能无法自动发现；需要关闭本开关后手动运行一次完整扫描。读取失败的目录会自动保留待补扫状态。')">i</button>
                     </label>
                     <div class="text-xs text-slate-500 pl-8 -mt-2">备注：只按第一层判断；深层遗漏时关闭本开关后手动完整扫描。</div>
+                    <label class="flex items-center gap-3 cursor-pointer text-sm">
+                        <input type="checkbox" id="monitor_sync_local_metadata" class="ui-checkbox">
+                        <span>同步 115 网盘的 NFO 和图片（仅补齐缺失文件）</span>
+                    </label>
                     <label class="block">
                         <span class="text-xs text-slate-500">STRM 写入模式</span>
                         <select id="monitor_strm_write_mode" class="w-full bg-slate-900 border-slate-700 rounded-xl p-3 text-sm mt-1 outline-none">

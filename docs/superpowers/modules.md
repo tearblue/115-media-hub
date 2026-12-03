@@ -155,6 +155,7 @@
 
 | 文件 | 职责 |
 | --- | --- |
+| `app/services/monitor_metadata.py` | 监控扫描中匹配并同步 115 NFO 和图片到本地 STRM 目录 |
 | `app/services/monitor.py` | 文件夹监控扫描主流程：范围判定、STRM 生成 / 清理、索引与首层基线、触发来源分支 |
 | `app/services/monitor_changes.py` | 网盘变更事件同步：精准更新 STRM、待补扫范围、事件状态流转 |
 | `app/services/monitor_runs.py` | 监控运行记录的结构化生命周期（run / event / 父子链路 / 保留清理） |

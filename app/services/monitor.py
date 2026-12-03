@@ -5,6 +5,7 @@ from ..core import *  # noqa: F401,F403
 from ..db import retry_sqlite_locked
 from ..memory import release_process_memory
 from .notify import push_monitor_success_notification
+from .monitor_metadata import copy_metadata_file, metadata_targets
 from .scraper import _is_scraper_ad_file
 from .strm_files import delete_managed_strm_file, managed_strm_file_path, remove_empty_parent_dirs
 from .monitor_runs import add_source as add_monitor_run_source
@@ -880,6 +881,7 @@ async def run_monitor_task(
             for path_item, local_rel in zip(start_remote_paths, scan_scope_rels)
         ]
         scanned_dirs = set()
+        sync_metadata = task.get("sync_local_metadata", False)
         fallback_guard_expected_path = ""
         fallback_guard_parent_path = ""
         active_dir_rel = ""
@@ -967,6 +969,7 @@ async def run_monitor_task(
                 is_task_root
                 and _load_monitor_dir_state(cursor, task_name, dir_rel)["needs_rescan"]
             )
+            metadata_videos = []
             for item in items:
                 check_monitor_cancelled()
                 name = item.get("name") or ""
@@ -1053,6 +1056,8 @@ async def run_monitor_task(
                 target_file = managed_strm_file_path(item_local_rel)
                 strm_url = build_strm_play_url(cfg, item_remote_path, pick_code=item.get("pick_code", ""))
                 changed = await asyncio.to_thread(write_strm_file, target_file, strm_url, force=force_strm_rewrite)
+                if sync_metadata:
+                    metadata_videos.append((name, target_file))
                 if changed:
                     stats["generated"] += 1
                     generated_rel_path = normalize_relative_path(item_local_rel + ".strm")
@@ -1085,6 +1090,37 @@ async def run_monitor_task(
                     """,
                     (item_local_rel, remote_rel, modified_at, size),
                 )
+
+            if sync_metadata:
+                sidecar_items = [
+                    item for item in items
+                    if not fallback_guard_expected_path or (
+                        item.get("name") and is_subpath(
+                            join_remote_path(remote_dir, item["name"]), fallback_guard_expected_path
+                        )
+                    )
+                ]
+                output_dir = os.path.dirname(managed_strm_file_path(
+                    join_relative_path(local_dir_rel, "metadata")
+                ))
+                for target, item in metadata_targets(
+                    sidecar_items, metadata_videos, output_dir, STRM_ROOT
+                ).items():
+                    check_monitor_cancelled()
+                    if os.path.lexists(target):
+                        continue
+                    await sleep_interruptible(2.5)
+                    try:
+                        saved = await asyncio.to_thread(copy_metadata_file, cfg["cookie_115"], item, target)
+                    except Exception as exc:
+                        await write_monitor_log(
+                            f"元数据同步已暂停，本次 STRM 扫描继续: {target.name} ({type(exc).__name__})",
+                            "warn",
+                        )
+                        sync_metadata = False
+                        break
+                    if saved:
+                        await write_monitor_log(f"同步元数据: {target}", "success")
 
             tracked_child_rels = set(_list_dirty_direct_children(cursor, task_name, dir_rel))
             if is_task_root:
