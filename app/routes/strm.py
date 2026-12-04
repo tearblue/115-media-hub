@@ -9,7 +9,6 @@ from ..http_utils import open_http_request
 from ..providers.pan115_downurl import (
     collect_115_download_urls,
     extract_115_download_error_detail,
-    is_115_size_limit_error,
     resolve_115_downurl_payload,
 )
 from ..services.strm_files import delete_orphan_metadata_dirs, list_local_scan_dirs, preview_orphan_metadata_dirs
@@ -172,7 +171,7 @@ def _resolve_115_download_payload_by_chrome_api(cookie: str, pick_code: str, use
     """电脑端 downurl 取链（实现已下沉到 providers.pan115_downurl，这里只保留签名）。
 
     返回 (下载直链, 下载用 Cookie 头)。失败抛 Pan115DownurlError（RuntimeError
-    子类，文案与原实现逐字一致），上层「downurl 回退失败: <原因>」的拼接不变。
+    子类）。
     """
     download_url, download_cookie, _meta = resolve_115_downurl_payload(cookie, pick_code, user_agent)
     return download_url, download_cookie
@@ -530,6 +529,20 @@ def _resolve_115_download_payload(cookie: str, pick_code: str, user_agent: str =
         if cached_url:
             return cached_url, cached_cookie
 
+    chrome_error = None
+    try:
+        download_url, download_cookie = _resolve_115_download_payload_by_chrome_api(
+            cookie, pick_code, normalized_user_agent
+        )
+        if not download_url:
+            raise RuntimeError("电脑端未返回下载链接")
+    except Exception as exc:
+        chrome_error = exc
+    else:
+        _store_cached_download_payload(cache_key, download_url, download_cookie, cache_ttl_seconds)
+        mark_cookie_health_success("115", trigger="runtime:strm_resolve_download")
+        return download_url, download_cookie
+
     try:
         throttle_115_api_requests()
         headers = {
@@ -549,37 +562,11 @@ def _resolve_115_download_payload(cookie: str, pick_code: str, user_agent: str =
         if not isinstance(result, dict):
             raise RuntimeError("115 下载地址解析返回异常")
         if not bool(result.get("state", False)):
-            detail = extract_115_download_error_detail(result)
-            if is_115_size_limit_error(result):
-                try:
-                    download_url, download_cookie = _resolve_115_download_payload_by_chrome_api(
-                        cookie,
-                        pick_code,
-                        normalized_user_agent,
-                    )
-                except Exception as exc:
-                    raise RuntimeError(f"{detail}；downurl 回退失败: {exc}") from exc
-                if download_url:
-                    _store_cached_download_payload(cache_key, download_url, download_cookie, cache_ttl_seconds)
-                    mark_cookie_health_success("115", trigger="runtime:strm_resolve_download")
-                    return download_url, download_cookie
-            raise RuntimeError(detail)
+            raise RuntimeError(extract_115_download_error_detail(result))
 
         download_urls = collect_115_download_urls(result)
         download_url = str(download_urls[0] if download_urls else "").strip()
         if not download_url:
-            try:
-                download_url, download_cookie = _resolve_115_download_payload_by_chrome_api(
-                    cookie,
-                    pick_code,
-                    normalized_user_agent,
-                )
-            except Exception as exc:
-                raise RuntimeError(f"115 返回成功，但未解析到下载链接；downurl 回退失败: {exc}") from exc
-            if download_url:
-                _store_cached_download_payload(cache_key, download_url, download_cookie, cache_ttl_seconds)
-                mark_cookie_health_success("115", trigger="runtime:strm_resolve_download")
-                return download_url, download_cookie
             raise RuntimeError("115 返回成功，但未解析到下载链接")
 
         download_cookie = _collect_set_cookie_pairs(response_set_cookies)
@@ -589,7 +576,7 @@ def _resolve_115_download_payload(cookie: str, pick_code: str, user_agent: str =
         return download_url, download_cookie
     except Exception as exc:
         mark_cookie_health_failure("115", exc, trigger="runtime:strm_resolve_download")
-        raise
+        raise RuntimeError(f"电脑端取链失败: {chrome_error}；网页端取链失败: {exc}") from exc
 
 
 def _register_relay_token(
